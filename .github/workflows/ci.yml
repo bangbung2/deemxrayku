@@ -1,0 +1,12 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B -m unittest discover -s tests
+      - run: shellcheck -S warning install.sh scripts/deemxray scripts/build-release.sh
+      - run: node --check panel/static/app.js

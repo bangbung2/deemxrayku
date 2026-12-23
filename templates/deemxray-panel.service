@@ -1,0 +1,17 @@
+[Unit]
+Description=DeemXray Ku - Panel
+After=network-online.target deemxray-xray.service noobzvpns.service
+
+[Service]
+ExecStart=/usr/bin/python3 -B /usr/local/lib/deemxray/panel/deemxray_panel.py serve
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/etc/deemxray /etc/noobzvpns
+
+[Install]
+WantedBy=multi-user.target

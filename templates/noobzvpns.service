@@ -1,0 +1,19 @@
+[Unit]
+Description=NoobzVpn-Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/noobzvpns start-server
+Restart=always
+RestartSec=3
+LimitNOFILE=1000000
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/etc/noobzvpns
+# Pengguna VPN tidak boleh menjangkau panel/API Xray (127.0.0.2) dan metadata cloud.
+IPAddressDeny=127.0.0.2 169.254.169.254
+
+[Install]
+WantedBy=multi-user.target

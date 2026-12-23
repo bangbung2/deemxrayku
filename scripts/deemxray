@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Perintah pengelolaan DeemXray Ku.
+set -euo pipefail
+LIB=/usr/local/lib/deemxray
+ETC=/etc/deemxray
+PEM=/etc/haproxy/certs/deemxray.pem
+SVC=(haproxy deemxray-xray noobzvpns deemxray-panel)
+PANEL=(python3 -B "$LIB/panel/deemxray_panel.py")
+
+die() { echo "Gagal: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "jalankan sebagai root"
+conf() { python3 -c 'import json,sys;print(json.load(open("/etc/deemxray/config.json")).get(sys.argv[1],""))' "$1"; }
+
+install_pem() { # $1=folder sertifikat
+  local tmp; tmp=$(mktemp /etc/haproxy/certs/.new.XXXXXX)
+  cat "$1/fullchain.pem" "$1/privkey.pem" > "$tmp"
+  chmod 600 "$tmp"; mv -f "$tmp" "$PEM"
+  systemctl reload haproxy
+}
+
+case "${1:-help}" in
+  status)
+    echo "DeemXray Ku $(conf version)   https://$(conf domain)/panel/"
+    for s in "${SVC[@]}"; do printf '  %-16s %s\n' "$s" "$(systemctl is-active "$s" || true)"; done
+    openssl x509 -in "$PEM" -noout -issuer -enddate | sed 's/^/  /' ;;
+  restart) systemctl restart "${SVC[@]}"; "$0" status ;;
+  log) journalctl -n 80 --no-pager -u deemxray-panel -u deemxray-xray -u noobzvpns -u haproxy ;;
+  password)
+    name=${2:-admin}
+    pw=$(python3 -c 'import secrets;print(secrets.token_urlsafe(12))')
+    printf '%s\n' "$pw" | "${PANEL[@]}" set-admin "$name"
+    echo "Username: $name"; echo "Password: $pw" ;;
+  cert)
+    d=$(conf domain)
+    certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email \
+      --preferred-challenges http --http-01-address 127.0.0.1 --http-01-port 8080 \
+      --keep-until-expiring --cert-name "$d" -d "$d"
+    install_pem "/etc/letsencrypt/live/$d" ;;
+  cert-hook) # dipanggil certbot setelah perpanjangan
+    if [ "${RENEWED_LINEAGE:-}" = "/etc/letsencrypt/live/$(conf domain)" ]; then install_pem "$RENEWED_LINEAGE"; fi ;;
+  backup)
+    f=${2:-/root/deemxray-backup-$(date +%Y%m%d-%H%M%S).db}
+    [ ! -e "$f" ] || die "$f sudah ada"
+    "${PANEL[@]}" backup "$f"; echo "Backup tersimpan: $f" ;;
+  restore)
+    f=${2:-}; [ -f "$f" ] || die "pakai: deemxray restore FILE"
+    python3 - "$f" <<'P' || die "file backup tidak valid"
+import sqlite3, sys
+c = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+c.execute("SELECT username,uuid,sub,suspended_until FROM users"); c.execute("SELECT pw FROM admins")
+P
+    "${PANEL[@]}" backup "/root/deemxray-sebelum-restore-$(date +%s).db"
+    systemctl stop deemxray-panel
+    rm -f "$ETC"/deemxray.db-wal "$ETC"/deemxray.db-shm
+    install -m 600 "$f" "$ETC/deemxray.db"
+    systemctl start deemxray-panel; echo "Restore selesai." ;;
+  uninstall)
+    if [ "${2:-}" != "--yes" ]; then
+      read -rp "Hapus DeemXray Ku beserta semua akun? Ketik HAPUS: " a </dev/tty; [ "$a" = HAPUS ] || die "dibatalkan"
+    fi
+    systemctl disable --now deemxray-panel deemxray-xray noobzvpns 2>/dev/null || true
+    rm -f /etc/systemd/system/{deemxray-panel,deemxray-xray,noobzvpns}.service /usr/bin/noobzvpns
+    if [ -f "$ETC/haproxy.cfg.asli" ]; then cp "$ETC/haproxy.cfg.asli" /etc/haproxy/haproxy.cfg; systemctl restart haproxy || true
+    else systemctl disable --now haproxy || true; fi
+    rm -rf "$LIB" "$ETC" /etc/noobzvpns "$PEM" /etc/letsencrypt/renewal-hooks/deploy/deemxray.sh /usr/local/bin/deemxray
+    userdel deemxray 2>/dev/null || true
+    systemctl daemon-reload; echo "Terhapus. Paket haproxy dan certbot dibiarkan." ;;
+  *)
+    cat <<'H'
+deemxray status             status service dan sertifikat
+deemxray restart            restart semua service
+deemxray log                log terbaru
+deemxray password [NAMA]    buat/reset password admin panel
+deemxray cert               ambil sertifikat Let's Encrypt
+deemxray backup [FILE]      simpan database akun
+deemxray restore FILE       pulihkan database akun
+deemxray uninstall          hapus dari server
+H
+    ;;
+esac

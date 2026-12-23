@@ -1,0 +1,6 @@
+release/
+__pycache__/
+*.db
+*.db-*
+*.pem
+.env

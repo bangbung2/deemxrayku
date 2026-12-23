@@ -1,0 +1,21 @@
+[Unit]
+Description=DeemXray Ku - Xray
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=deemxray
+Group=deemxray
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ExecStart=/usr/local/lib/deemxray/xray run -config /etc/deemxray/xray/config.json
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=1000000
+
+[Install]
+WantedBy=multi-user.target

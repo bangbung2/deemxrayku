@@ -1,0 +1,30 @@
+[tcp_plain]
+local_host = ["127.0.0.1:8880"]
+
+[tcp_ssl]
+local_host = []
+tls_version = "AUTO"
+key_pem = "/etc/noobzvpns/key.pem"
+cert_pem = "/etc/noobzvpns/cert.pem"
+
+[client]
+ip_version = "AUTO"
+tcp_initial_timeout = 15
+resolv_conf = "/etc/resolv.conf"
+identifier = "deemxray"
+banner = "You are connected"
+tcp_http_response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"
+
+[remote]
+tcp_connect_timeout = 15
+tcp_idle_timeout = 300
+udp_connect_timeout = 15
+udp_idle_timeout = 30
+udp_dns_timeout = 5
+
+[database]
+database_monitor_timer = 30
+device_timeout = 10
+
+[runtime]
+worker_threads = 0
