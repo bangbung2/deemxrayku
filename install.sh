@@ -3,7 +3,7 @@
 #   bash install.sh [--domain vpn.contoh.com] [--ns ns-vpn.contoh.com] [--admin admin]
 set -Eeuo pipefail
 
-VERSION="@VERSION@"
+RELEASE="@VERSION@"
 BUNDLE_SHA256="@BUNDLE_SHA256@"
 REPO="bangbung2/deemxrayku"
 NOOBZ_COMMIT=1fa45a5d1c2034631b8df1d42dd12d8b9ef74a0f
@@ -77,13 +77,13 @@ WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)
 if [ ! -f "$SRC/bin/xray" ]; then
   [ "${#BUNDLE_SHA256}" = 64 ] || die "unduh install.sh dari halaman Releases"
-  say "Mengunduh deemxrayku $VERSION"
-  curl -fL --retry 3 -sS -o "$WORK/b.tgz" "https://github.com/$REPO/releases/download/v$VERSION/deemxrayku-$VERSION.tar.gz"
+  say "Mengunduh deemxrayku $RELEASE"
+  curl -fL --retry 3 -sS -o "$WORK/b.tgz" "https://github.com/$REPO/releases/download/v$RELEASE/deemxrayku-$RELEASE.tar.gz"
   echo "$BUNDLE_SHA256  $WORK/b.tgz" | sha256sum -c --quiet || die "checksum paket tidak cocok"
   tar xzf "$WORK/b.tgz" -C "$WORK" --no-same-owner
-  SRC="$WORK/deemxrayku-$VERSION"
+  SRC="$WORK/deemxrayku-$RELEASE"
 fi
-VERSION=$(cat "$SRC/VERSION")
+RELEASE=$(cat "$SRC/VERSION")
 curl -fL --retry 3 -sS -o "$WORK/noobz" "https://raw.githubusercontent.com/noobz-id/noobzvpns/$NOOBZ_COMMIT/noobzvpns.x86-64"
 echo "$NOOBZ_SHA256  $WORK/noobz" | sha256sum -c --quiet || die "checksum NoobzVPN tidak cocok"
 
@@ -101,12 +101,12 @@ install -m 644 "$SRC"/templates/*.service /etc/systemd/system/
 install -m 600 "$SRC/templates/noobzvpns.toml" /etc/noobzvpns/config.toml
 
 SECRET=$(old proxy_secret); [ -n "$SECRET" ] || SECRET=$(openssl rand -hex 24)
-export DOMAIN NS_DOMAIN LISTEN_IP PUBLIC_IP SECRET VERSION
+export DOMAIN NS_DOMAIN LISTEN_IP PUBLIC_IP SECRET RELEASE
 (umask 077; python3 - <<'P'
 import json, os
 e = os.environ
 json.dump({"domain": e["DOMAIN"], "ns_domain": e["NS_DOMAIN"], "listen_ip": e["LISTEN_IP"],
-           "public_ip": e["PUBLIC_IP"], "proxy_secret": e["SECRET"], "version": e["VERSION"]},
+           "public_ip": e["PUBLIC_IP"], "proxy_secret": e["SECRET"], "version": e["RELEASE"]},
           open("/etc/deemxray/config.json", "w"), indent=1)
 P
 )
