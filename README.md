@@ -15,10 +15,21 @@ Installer Xray + NoobzVPN dengan panel web untuk **VPS ber-IP publik**. Ini vers
 
 ## Instal
 
+### Installer Baru (v1.1.0 — Xray 26.11.9)
+
 ```bash
 curl -fsSL https://github.com/bangbung2/deemxrayku/releases/latest/download/install.sh -o install.sh
 bash install.sh --domain vpn.contoh.com --ns ns-vpn.contoh.com
 ```
+
+### Installer Lama (v1.0.1 — Xray 25.10.15)
+
+```bash
+curl -fsSL https://github.com/bangbung2/deemxrayku/releases/download/v1.0.1/install.sh -o install-old.sh
+bash install-old.sh --domain vpn.contoh.com --ns ns-vpn.contoh.com
+```
+
+Tersedia juga di rilis terbaru sebagai `install-new.sh` dan `install-old.sh`.
 
 Tanpa opsi, installer akan bertanya. Di akhir muncul alamat panel dan password admin (sekali saja).
 Menjalankan installer lagi berfungsi sebagai update: akun dan login tetap.
