@@ -1,0 +1,8 @@
+[Unit]
+Description=DeemXray Ku - tembak sertifikat SSL otomatis
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/deemxray cert-auto

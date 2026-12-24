@@ -18,24 +18,35 @@ install_pem() { # $1=folder sertifikat
   systemctl reload haproxy
 }
 
+le_active() { grep -q "Let's Encrypt" <<<"$(openssl x509 -in "$PEM" -noout -issuer 2>/dev/null)"; }
+
+shoot() { # tembak sertifikat Let's Encrypt lalu pasang ke haproxy
+  local d; d=$(conf domain)
+  certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email \
+    --preferred-challenges http --http-01-address 127.0.0.1 --http-01-port 8080 \
+    --keep-until-expiring --cert-name "$d" -d "$d" || return 1
+  install_pem "/etc/letsencrypt/live/$d"
+}
+
 case "${1:-help}" in
   status)
     echo "DeemXray Ku $(conf version)   https://$(conf domain)/panel/"
     for s in "${SVC[@]}"; do printf '  %-16s %s\n' "$s" "$(systemctl is-active "$s" || true)"; done
+    printf '  %-16s %s\n' "cert-auto" "$(systemctl is-active deemxray-certauto.timer 2>/dev/null || true)"
     openssl x509 -in "$PEM" -noout -issuer -enddate | sed 's/^/  /' ;;
   restart) systemctl restart "${SVC[@]}"; "$0" status ;;
-  log) journalctl -n 80 --no-pager -u deemxray-panel -u deemxray-xray -u noobzvpns -u haproxy ;;
+  log) journalctl -n 80 --no-pager -u deemxray-panel -u deemxray-xray -u noobzvpns -u haproxy -u deemxray-certauto.service ;;
   password)
     name=${2:-admin}
     pw=$(python3 -c 'import secrets;print(secrets.token_urlsafe(12))')
     printf '%s\n' "$pw" | "${PANEL[@]}" set-admin "$name"
     echo "Username: $name"; echo "Password: $pw" ;;
-  cert)
-    d=$(conf domain)
-    certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email \
-      --preferred-challenges http --http-01-address 127.0.0.1 --http-01-port 8080 \
-      --keep-until-expiring --cert-name "$d" -d "$d"
-    install_pem "/etc/letsencrypt/live/$d" ;;
+  cert) shoot ;;
+  cert-auto) # dipanggil timer: tembak otomatis sampai Let's Encrypt aktif
+    if le_active; then systemctl disable --now deemxray-certauto.timer >/dev/null 2>&1 || true; exit 0; fi
+    shoot || exit 1
+    echo "Sertifikat Let's Encrypt aktif."
+    systemctl disable --now deemxray-certauto.timer >/dev/null 2>&1 || true ;;
   cert-hook) # dipanggil certbot setelah perpanjangan
     if [ "${RENEWED_LINEAGE:-}" = "/etc/letsencrypt/live/$(conf domain)" ]; then install_pem "$RENEWED_LINEAGE"; fi ;;
   backup)
@@ -59,8 +70,9 @@ P
     if [ "${2:-}" != "--yes" ]; then
       read -rp "Hapus DeemXray Ku beserta semua akun? Ketik HAPUS: " a </dev/tty; [ "$a" = HAPUS ] || die "dibatalkan"
     fi
-    systemctl disable --now deemxray-panel deemxray-xray noobzvpns 2>/dev/null || true
-    rm -f /etc/systemd/system/{deemxray-panel,deemxray-xray,noobzvpns}.service /usr/bin/noobzvpns
+    systemctl disable --now deemxray-panel deemxray-xray noobzvpns deemxray-certauto.timer 2>/dev/null || true
+    rm -f /etc/systemd/system/{deemxray-panel,deemxray-xray,noobzvpns,deemxray-certauto}.service \
+      /etc/systemd/system/deemxray-certauto.timer /usr/bin/noobzvpns
     if [ -f "$ETC/haproxy.cfg.asli" ]; then cp "$ETC/haproxy.cfg.asli" /etc/haproxy/haproxy.cfg; systemctl restart haproxy || true
     else systemctl disable --now haproxy || true; fi
     rm -rf "$LIB" "$ETC" /etc/noobzvpns "$PEM" /etc/letsencrypt/renewal-hooks/deploy/deemxray.sh /usr/local/bin/deemxray
@@ -72,7 +84,8 @@ deemxray status             status service dan sertifikat
 deemxray restart            restart semua service
 deemxray log                log terbaru
 deemxray password [NAMA]    buat/reset password admin panel
-deemxray cert               ambil sertifikat Let's Encrypt
+deemxray cert               ambil sertifikat Let's Encrypt (manual)
+deemxray cert-auto          tembak sertifikat SSL otomatis (sekali jalan)
 deemxray backup [FILE]      simpan database akun
 deemxray restore FILE       pulihkan database akun
 deemxray uninstall          hapus dari server

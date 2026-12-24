@@ -1,0 +1,11 @@
+[Unit]
+Description=DeemXray Ku - jadwal tembak sertifikat SSL otomatis
+
+[Timer]
+OnActiveSec=15min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

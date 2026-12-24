@@ -98,6 +98,7 @@ install -m 644 "$SRC"/panel/static/* "$LIB/panel/static/"
 install -m 755 "$SRC/scripts/deemxray" /usr/local/bin/deemxray
 install -m 700 "$WORK/noobz" /usr/bin/noobzvpns.new; mv -f /usr/bin/noobzvpns.new /usr/bin/noobzvpns
 install -m 644 "$SRC"/templates/*.service /etc/systemd/system/
+for f in "$SRC"/templates/*.timer; do [ ! -f "$f" ] || install -m 644 "$f" /etc/systemd/system/; done
 install -m 600 "$SRC/templates/noobzvpns.toml" /etc/noobzvpns/config.toml
 
 SECRET=$(old proxy_secret); [ -n "$SECRET" ] || SECRET=$(openssl rand -hex 24)
@@ -143,8 +144,15 @@ say "Sertifikat TLS"
 install -d /etc/letsencrypt/renewal-hooks/deploy
 printf '#!/bin/sh\nexec /usr/local/bin/deemxray cert-hook\n' > /etc/letsencrypt/renewal-hooks/deploy/deemxray.sh
 chmod 755 /etc/letsencrypt/renewal-hooks/deploy/deemxray.sh
-if deemxray cert >"$WORK/cert.log" 2>&1; then echo "Let's Encrypt aktif, diperpanjang otomatis."
-else tail -5 "$WORK/cert.log" >&2; warn "Let's Encrypt gagal, sementara memakai sertifikat buatan sendiri. Perbaiki DNS lalu jalankan: deemxray cert"; fi
+if deemxray cert >"$WORK/cert.log" 2>&1; then
+  echo "Let's Encrypt aktif, diperpanjang otomatis."
+  systemctl disable --now deemxray-certauto.timer >/dev/null 2>&1 || true
+else
+  tail -5 "$WORK/cert.log" >&2
+  warn "Let's Encrypt belum berhasil, sementara memakai sertifikat buatan sendiri."
+  systemctl enable --now deemxray-certauto.timer >/dev/null 2>&1 || true
+  warn "Sertifikat SSL akan ditembak otomatis tiap 15 menit sampai berhasil (lihat: deemxray log)."
+fi
 
 NEWPW=""
 if ! python3 -B "$LIB/panel/deemxray_panel.py" has-admin; then

@@ -15,7 +15,7 @@ Installer Xray + NoobzVPN dengan panel web untuk **VPS ber-IP publik**. Ini vers
 
 ## Instal
 
-### Installer Baru (v1.1.0 — Xray 26.11.9)
+### Installer Baru (v1.1.1 — Xray 26.11.9)
 
 ```bash
 curl -fsSL https://github.com/bangbung2/deemxrayku/releases/latest/download/install.sh -o install.sh
@@ -33,6 +33,11 @@ Tersedia juga di rilis terbaru sebagai `install-new.sh` dan `install-old.sh`.
 
 Tanpa opsi, installer akan bertanya. Di akhir muncul alamat panel dan password admin (sekali saja).
 Menjalankan installer lagi berfungsi sebagai update: akun dan login tetap.
+
+Sertifikat SSL langsung ditembak ke Let's Encrypt saat instalasi. Bila belum berhasil
+(misalnya DNS belum mengarah ke VPS), installer memasang timer `deemxray-certauto` yang
+menembak ulang otomatis tiap 15 menit sampai aktif, lalu nonaktif sendiri — tidak perlu
+lagi menjalankan `deemxray cert` manual.
 
 ## Panel
 
@@ -60,7 +65,8 @@ Identifier NoobzVPN: `deemxray`.
 ```
 deemxray status | restart | log
 deemxray password [NAMA]     buat atau reset password admin
-deemxray cert                ambil sertifikat Let's Encrypt
+deemxray cert                ambil sertifikat Let's Encrypt (manual)
+deemxray cert-auto           tembak sertifikat SSL otomatis (sekali jalan)
 deemxray backup [FILE]
 deemxray restore FILE
 deemxray uninstall
@@ -73,6 +79,7 @@ deemxray uninstall
 - Trafik port 80 dan DNSTT tidak dienkripsi TLS. Pakai port 443 bila memungkinkan.
 - Pengguna VPN tidak bisa menjangkau jaringan privat dan API internal server melalui Xray.
 - Binary Xray yang dipakai adalah build custom dengan DNSTT. Lihat [NOTICE.md](NOTICE.md).
+- Timer `deemxray-certauto` hanya berjalan selama sertifikat Let's Encrypt belum aktif; setelah aktif (termasuk perpanjangan otomatis oleh certbot) timer berhenti dengan sendirinya.
 
 ## Pengembangan
 
