@@ -76,6 +76,7 @@ class Accounts(Base):
         vm = [x["value"] for x in links if x["value"].startswith("vmess://")]
         self.assertEqual(json.loads(base64.b64decode(vm[0][8:]))["add"], "vpn.example.org")
         self.assertTrue(any(x["value"].startswith("dnstt://") for x in links))
+        self.assertTrue(any("qtype=SPF" in x["value"] for x in links))
 
 
 class Access(Base):

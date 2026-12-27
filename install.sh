@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installer DeemXray Ku untuk VPS ber-IP publik (Ubuntu 22.04+ / Debian 12+, x86_64).
-#   bash install.sh [--domain vpn.contoh.com] [--ns ns-vpn.contoh.com] [--admin admin]
+#   bash install.sh [--domain vpn.contoh.com] [--ns ns-vpn.contoh.com] [--admin admin] [--listen-ip IP]
 set -Eeuo pipefail
 
 RELEASE="@VERSION@"
@@ -17,13 +17,14 @@ warn() { printf 'PERINGATAN: %s\n' "$*" >&2; }
 die() { printf 'Gagal: %s\n' "$*" >&2; exit 1; }
 trap 'echo "Instalasi berhenti di baris $LINENO. Aman untuk dijalankan ulang." >&2' ERR
 
-DOMAIN=${DOMAIN:-} NS_DOMAIN=${NS_DOMAIN:-} ADMIN=${ADMIN:-admin} NS_SET=0
+DOMAIN=${DOMAIN:-} NS_DOMAIN=${NS_DOMAIN:-} ADMIN=${ADMIN:-admin} NS_SET=0 LISTEN_IP_OVERRIDE=${LISTEN_IP_OVERRIDE:-}
 [ -z "$NS_DOMAIN" ] || NS_SET=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN=${2:?}; shift 2 ;;
     --ns) NS_DOMAIN=${2?}; NS_SET=1; shift 2 ;;
     --admin) ADMIN=${2:?}; shift 2 ;;
+    --listen-ip) LISTEN_IP_OVERRIDE=${2:?}; shift 2 ;;
     *) die "opsi tidak dikenal: $1" ;;
   esac
 done
@@ -52,6 +53,13 @@ RE='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$'
 
 LISTEN_IP=$(ip -4 route get 1.1.1.1 | grep -oP 'src \K[0-9.]+')
 PUBLIC_IP=$(curl -4fsS -m 10 https://api.ipify.org || echo "$LISTEN_IP")
+# --listen-ip menang; saat update, listen_ip lama dipertahankan (penting untuk server NAT).
+if [ -n "$LISTEN_IP_OVERRIDE" ]; then
+  LISTEN_IP=$LISTEN_IP_OVERRIDE
+elif [ -n "$(old listen_ip)" ]; then
+  LISTEN_IP=$(old listen_ip)
+fi
+[[ $LISTEN_IP =~ ^[0-9.]+$ || $LISTEN_IP = "*" ]] || die "listen_ip tidak valid: $LISTEN_IP"
 
 busy() { ss -Hln"$1" "sport = :$2" | awk '{print $4}'; }
 owner() { ss -Hlntp "sport = :$1" | { grep -oP 'users:\(\("\K[^"]+' || true; } | sort -u | tr '\n' ' '; }

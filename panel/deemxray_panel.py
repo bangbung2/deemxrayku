@@ -519,7 +519,7 @@ def make_links(conf, u):
                     "vmess://" + base64.b64encode(json.dumps(o).encode()).decode())
     if "dnstt" in protos and conf.get("ns_domain"):
         add("DNSTT", "VLESS DNSTT (UDP 53)",
-            "dnstt://%s@%s:53?protocol=vless&domain=%s&dns=1.1.1.1%%3A53&qtype=TXT"
+            "dnstt://%s@%s:53?protocol=vless&domain=%s&dns=1.1.1.1%%3A53&qtype=SPF"
             "&transport=udp&utls=none#%s-DNSTT" % (uid, d, conf["ns_domain"], n))
     if "noobz" in protos:
         add("NoobzVPN", "Server", "%s (port 80 / 443 TLS)" % d)

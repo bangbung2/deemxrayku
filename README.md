@@ -15,7 +15,7 @@ Installer Xray + NoobzVPN dengan panel web untuk **VPS ber-IP publik**. Ini vers
 
 ## Instal
 
-### Installer Baru (v1.1.1 — Xray 26.11.9)
+### Installer Baru (v1.1.2 — Xray 26.11.9)
 
 ```bash
 curl -fsSL https://github.com/bangbung2/deemxrayku/releases/latest/download/install.sh -o install.sh
@@ -59,6 +59,15 @@ lagi menjalankan `deemxray cert` manual.
 | NoobzVPN | TCP | 443 TLS, 80 |
 
 Identifier NoobzVPN: `deemxray`.
+
+Link DNSTT yang dihasilkan panel memakai `qtype=SPF` (respons raw, lebih cepat dan
+lebih konsisten lewat resolver operator daripada TXT). Resolver pada link tetap
+`1.1.1.1:53`; ganti dengan resolver operator bila perlu — yang penting ukuran
+respons tidak melebihi EDNS yang diminta resolver, karena respons besar yang
+terfragmentasi sering dibuang operator (gejala: hanya konek di operator tertentu).
+
+Mode NAT / front terpisah (backend tanpa IP publik, misalnya di balik tunnel):
+lihat [`front/README.md`](front/README.md).
 
 ## Perintah
 
