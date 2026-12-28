@@ -236,6 +236,14 @@ func localAnswer(query []byte, q *qinfo) []byte {
 		rr = append(rr, byte(len(rd)>>8), byte(len(rd)))
 		return append(append(resp, rr...), rd...)
 	}
+	if *nsHost != "" && name == strings.ToLower(*nsHost) && q.qtype == 2 {
+		resp := header(id, qflags, 0, 1, 1, 0, 0)
+		resp = append(resp, query[12:q.qend]...)
+		rr := []byte{0xC0, 0x0C, 0, 2, 0, 1, 0, 0, 0x01, 0x2C}
+		rd := encodeName(strings.ToLower(*nsHost))
+		rr = append(rr, byte(len(rd)>>8), byte(len(rd)))
+		return append(append(resp, rr...), rd...)
+	}
 	if name == strings.ToLower(*domain) && q.qtype == 6 && *nsHost != "" {
 		resp := header(id, qflags, 0, 1, 1, 0, 0)
 		resp = append(resp, query[12:q.qend]...)
@@ -250,7 +258,21 @@ func localAnswer(query []byte, q *qinfo) []byte {
 		rr = append(rr, byte(len(rd)>>8), byte(len(rd)))
 		return append(append(resp, rr...), rd...)
 	}
-	if isApex && q.qtype == 28 {
+	if *nsHost != "" && name == strings.ToLower(*nsHost) && q.qtype == 6 {
+		resp := header(id, qflags, 0, 1, 1, 0, 0)
+		resp = append(resp, query[12:q.qend]...)
+		rr := []byte{0xC0, 0x0C, 0, 6, 0, 1, 0, 0, 0x01, 0x2C}
+		rd := encodeName(strings.ToLower(*nsHost))
+		rd = append(rd, encodeName("hostmaster."+strings.ToLower(*domain))...)
+		for _, n := range []uint32{2026122601, 7200, 3600, 1209600, 300} {
+			var b [4]byte
+			binary.BigEndian.PutUint32(b[:], n)
+			rd = append(rd, b[:]...)
+		}
+		rr = append(rr, byte(len(rd)>>8), byte(len(rd)))
+		return append(append(resp, rr...), rd...)
+	}
+	if isApex && (q.qtype == 28 || q.qtype == 43 || q.qtype == 48) {
 		resp := header(id, qflags, 0, 1, 0, 0, 0)
 		return append(resp, query[12:q.qend]...)
 	}
@@ -333,13 +355,13 @@ func queryOnce(conn net.Conn, query []byte) ([]byte, error) {
 	return buf, nil
 }
 
-func handle(query []byte, overTCP bool) []byte {
+func handle(query []byte, overTCP bool, src string) []byte {
 	q, err := parseQuery(query)
 	if err != nil {
 		return nil
 	}
 	if *debugLog {
-		log.Printf("q name=%s type=%d tcp=%v len=%d edns=%d src-apex=%v", q.name, q.qtype, overTCP, len(query), q.ednsSize, *apexA)
+		log.Printf("q src=%s name=%s type=%d tcp=%v len=%d edns=%d", src, q.name, q.qtype, overTCP, len(query), q.ednsSize)
 	}
 	if ans := localAnswer(query, q); ans != nil {
 		if len(ans) >= 4 {
@@ -376,7 +398,7 @@ func handle(query []byte, overTCP bool) []byte {
 		if fl&15 == 3 && binary.BigEndian.Uint16(resp[6:8]) == 0 && binary.BigEndian.Uint16(resp[8:10]) == 0 {
 			if rq, rerr := parseQuery(resp); rerr == nil {
 				zone := *domain
-				if !isUnder(q.name, *domain) && *nsHost != "" {
+				if *nsHost != "" && isUnder(q.name, *nsHost) {
 					zone = *nsHost
 				}
 				out := append([]byte{}, resp[:rq.qend]...)
@@ -425,7 +447,7 @@ func serveUDP(conn *net.UDPConn) {
 		}
 		pkt := append([]byte(nil), buf[:n]...)
 		go func(pkt []byte, addr *net.UDPAddr) {
-			resp := handle(pkt, false)
+			resp := handle(pkt, false, addr.String())
 			if resp != nil {
 				conn.WriteToUDP(resp, addr)
 			}
@@ -450,7 +472,7 @@ func serveTCP(ln net.Listener) {
 				if _, err := io.ReadFull(c, msg); err != nil {
 					return
 				}
-				resp := handle(msg, true)
+				resp := handle(msg, true, c.RemoteAddr().String())
 				if resp == nil {
 					return
 				}

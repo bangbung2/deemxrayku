@@ -12,7 +12,8 @@ client ──TCP 80/443──▶ front (HAProxy passthrough) ──▶ tunnel SS
 ## Komponen
 
 - `dnsmix/` — server DNS (UDP+TCP :53) di front. Menjawab lokal: A apex &
-  ns-host, NS, SOA apex (selalu dengan bit **AA**). Query lain di bawah
+  ns-host, NS + SOA untuk apex dan ns-host, DS/DNSKEY kosong
+  (selalu dengan bit **AA**, NOERROR — resolver ketat tidak menganggapnya lame). Query lain di bawah
   domain diteruskan ke backend; NXDOMAIN dari backend dilengkapi SOA
   agar resolver publik menerimanya sebagai jawaban otoritatif yang benar.
   Koneksi ke backend memakai pool persisten (setup koneksi/channel SSH
