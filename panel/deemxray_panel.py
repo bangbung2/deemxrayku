@@ -155,9 +155,13 @@ def status_of(u, t=None):
 
 # --------------------------------------------------------------- xray config
 
+# 198.18.0.0/15 (benchmark) dipakai banyak client sebagai fake-IP; tanpa rute
+# block eksplisit, finalRules freedom menahannya 49-62 detik (blackhole-acak)
+# sehingga client macet di tahap connecting. Ke block = gagal cepat, client
+# langsung fallback.
 PRIVATE = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
-           "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3",
-           "::/127", "fc00::/7", "fe80::/10", "ff00::/8"]
+           "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "198.18.0.0/15",
+           "224.0.0.0/3", "::/127", "fc00::/7", "fe80::/10", "ff00::/8"]
 
 # tag, protokol xray, grup protokol panel, port, transport
 INBOUNDS = [
